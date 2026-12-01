@@ -216,27 +216,28 @@ export async function runVirtualOffice(
   const want = Math.min(count, eligible.length);
   const ai = new GoogleGenAI({ apiKey });
 
- let response;
-let lastErr: unknown;
-for (const model of MODELS) {
-  try {
-    response = await ai.models.generateContent({
-      model,
-      contents: buildUserPrompt(eligible, hooks, want, userFilter),
-      config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema,
-        temperature: 0.9,
-      },
-    });
-    if (response.text) break;
-  } catch (e) {
-    lastErr = e;
+  let response;
+  let lastErr: unknown;
+  for (const model of MODELS) {
+    try {
+      response = await ai.models.generateContent({
+        model,
+        contents: buildUserPrompt(eligible, hooks, want, userFilter),
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseSchema,
+          temperature: 0.9,
+        },
+      });
+      if (response.text) break;
+    } catch (e) {
+      lastErr = e;
+    }
   }
-}
-if (!response?.text) throw lastErr ?? new Error("Semua model Gemini gagal merespons");
-  });
+  if (!response?.text) {
+    throw lastErr ?? new Error("Semua model Gemini gagal merespons");
+  }
 
   const text = response.text;
   if (!text) throw new Error("Gemini mengembalikan respons kosong");
