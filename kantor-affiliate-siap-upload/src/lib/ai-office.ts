@@ -2,7 +2,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { getEligibleProducts, getProducts, getThreadsHooks } from "@/lib/sheets";
 import type { BriefingResult, Hook, Product, Recommendation } from "@/types/affiliate";
 
-const MODEL = "gemini-2.5-flash";
+const MODELS = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro"];
 const LINK_TOKEN = "{{LINK}}";
 
 export interface OfficeOptions {
@@ -216,16 +216,26 @@ export async function runVirtualOffice(
   const want = Math.min(count, eligible.length);
   const ai = new GoogleGenAI({ apiKey });
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: buildUserPrompt(eligible, hooks, want, userFilter),
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: "application/json",
-      responseSchema,
-      temperature: 0.9,
-      thinkingConfig: { thinkingBudget: 0 },
-    },
+ let response;
+let lastErr: unknown;
+for (const model of MODELS) {
+  try {
+    response = await ai.models.generateContent({
+      model,
+      contents: buildUserPrompt(eligible, hooks, want, userFilter),
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        responseMimeType: "application/json",
+        responseSchema,
+        temperature: 0.9,
+      },
+    });
+    if (response.text) break;
+  } catch (e) {
+    lastErr = e;
+  }
+}
+if (!response?.text) throw lastErr ?? new Error("Semua model Gemini gagal merespons");
   });
 
   const text = response.text;
